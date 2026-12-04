@@ -1,0 +1,14 @@
+{
+  "label": "ephemeral",
+  "attach_label_prefix": "ephemeral-attach:",
+  "url_template": "https://eph-{n}-{service}.ee.example-preview.co",
+  "cluster": "ephemeral",
+  "region": "us-central1",
+  "gcp_project": "acme-ephemeral",
+  "deployments_repo": "acme/acme-deployments",
+  "slack_bot": "Ephemeral",
+  "support_tag": "@platform-team",
+  "max_per_user": 2,
+  "provision_minutes": 30,
+  "guide_url": "https://example.com/ephemeral-environment-guide"
+}
