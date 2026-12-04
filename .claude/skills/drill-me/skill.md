@@ -20,7 +20,7 @@ The value is the **grounding**: the questions come from real prior art, so they 
 - Ground each question in the research. A question that you could ask without reading anything is a wasted question.
 - If a real choice exists, name the options and give each one the percentage that shows how much you would pick it. The percentages add up to 100. Recommend the highest one with a reason, so the user can answer "your option B".
 - ALWAYS list the options from the highest percentage to the lowest, so option A is always the recommendation.
-- If the top option of a question has more than `autoPickPercent`, pick it with no question, and mark it `AUTO`. ALWAYS list each `AUTO` pick with its percentage, so the user can reopen it.
+- If the top option of a question has more than the auto-pick threshold, pick it with no question, and mark it `AUTO`. The threshold is `firstRoundAutoPickPercent` for the first batch of questions (Phase 3b), and `autoPickPercent` for every later recalculation (Phase 4). ALWAYS list each `AUTO` pick with its percentage, so the user can reopen it.
 - ALWAYS show each option in the option format of Phase 4: how it works, how it looks in code, and the consequence. The user must see the exact result of a pick before the pick, because a consequence found during implementation causes a late disagreement.
 - If the work changes code that exists, ALWAYS make at least one option of each question follow a pattern that the code already uses, and cite it as `<repo>/<path>:<line>`. If no code has a pattern for the question, write `No existing pattern`, and give the files that you searched.
 - NEVER start the research before the user picks the research topics, because the user knows which repos and pages matter.
@@ -55,7 +55,8 @@ Read `data.json` in this skill directory. If it is missing, copy `data.example.j
 | `poolSize` | `45` | The number of design questions that Phase 3 finds |
 | `askTop` | `20` | The number of the most important questions that Phase 4 asks the user |
 | `perRound` | `4` | The number of questions in one message |
-| `autoPickPercent` | `95` | If the top option of a question has more than this percentage, pick it with no question |
+| `autoPickPercent` | `80` | If the top option of a question has more than this percentage, pick it with no question. Used from Phase 4 on. |
+| `firstRoundAutoPickPercent` | `60` | The auto-pick percentage for the first batch of questions (Phase 3b). It is lower, so the first round asks only the questions that are still contested. |
 | `peers` | `{}` | A map from a repo name to the industry peers (comparable products) to research for that repo, each with the url of its API docs, for example `{"public-api": {"Peer Product": "https://docs.example.com/reference/get-resource"}}` |
 | `uiParity` | `{}` | A map from a repo name to the UI path that the repo must copy one to one, for example `{"public-api": "the web app's GraphQL operation (the API gateway to the owning service resolver)"}`. See "UI parity" below. |
 
@@ -189,7 +190,7 @@ Then give each question its plan:
 
 | Plan | The question |
 |---|---|
-| `AUTO` | Its top option has more than `autoPickPercent`. Pick it now. |
+| `AUTO` | Its top option has more than `firstRoundAutoPickPercent`. Pick it now. |
 | `ASK` | One of the first `askTop` questions in rank order that are not `AUTO` |
 | `LATER` | All other questions. Phase 4 decides them after the `ASK` answers. |
 

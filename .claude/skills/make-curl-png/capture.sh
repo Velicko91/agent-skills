@@ -1,13 +1,14 @@
 #!/bin/bash
-# Runs curl requests in a Terminal.app window sized to 3/4 of the screen and saves a PNG of
-# that window. Built-in tools only: osascript, screencapture, and jq if present.
+# Runs curl or grpcurl requests in a Terminal.app window sized to 3/4 of the screen and saves a
+# PNG of that window. Built-in tools only: osascript, screencapture, and jq if present.
 #
 # Usage: capture.sh --requests <file> --out <png> [--title <text>] [--headers] [--depth 1|2]
 #                   [--secret NAME]...
 #   --depth sets how many JSON levels of a plain curl response get one line per property
 #   (default 1). Deeper values stay compact.
 #   <file> starts with variable lines (CARD_ID=<uuid>), then holds one command per line: a plain
-#   curl command, or a curl command piped into other tools (curl ... | jq '.data | length').
+#   curl or grpcurl command, or one piped into other tools (curl ... | jq '.data | length').
+#   A curl command ends with "HTTP <code>", a grpcurl command with "gRPC OK" or "gRPC <Code>".
 #   Commands use the variables as "$CARD_ID". Blank lines and lines starting with # are skipped.
 #   A variable line is NAME=value or NAME='value', with an upper-case NAME and a literal value.
 #   --secret NAME takes the value of the environment variable NAME (for example a token), so the
@@ -36,7 +37,7 @@ done
 [ -n "$OUT" ] || { echo "--out is required" >&2; exit 2; }
 case "$DEPTH" in 1|2) ;; *) echo "--depth must be 1 or 2" >&2; exit 2 ;; esac
 
-# Every line is a variable line (before the first command) or a curl command, so a bad variable
+# Every line is a variable line (before the first command) or a command, so a bad variable
 # line fails here, before anything runs. The runner uses the same pattern.
 VAR_RE="^([A-Z][A-Z0-9_]*)=('([^']*)'|([^\"'\$\`;&|<> ]*))\$"
 seen_cmd=0
@@ -44,8 +45,8 @@ while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in ''|'#'*) continue ;; esac
   if [ "$seen_cmd" = 0 ] && [[ "$line" =~ $VAR_RE ]]; then continue; fi
   case "$line" in
-    curl\ *) seen_cmd=1 ;;
-    *) echo "not a curl command or a literal NAME=value line before the first command: $line" >&2; exit 2 ;;
+    curl\ *|grpcurl\ *) seen_cmd=1 ;;
+    *) echo "not a curl or grpcurl command, or a literal NAME=value line before the first command: $line" >&2; exit 2 ;;
   esac
 done < "$REQUESTS"
 
@@ -97,6 +98,8 @@ done
 # Variable lines before the first command are exported and shown at the top of the screenshot.
 # For "curl ... | rest", curl writes the body to a file (so the status and time are known),
 # then the same bytes go into "rest" - the output is what the full command prints.
+# grpcurl writes the response to stdout and a failed status ("ERROR: Code: X") to stderr; its
+# exit code is 0 for OK. Its meta line is "grpc <exit code> <seconds>".
 VAR_RE="^([A-Z][A-Z0-9_]*)=('([^']*)'|([^\"'\$\`;&|<> ]*))\$"
 run_all() {
   n=0
@@ -110,9 +113,16 @@ run_all() {
     n=$((n + 1))
     printf '%s' "$cmd" > "$W/cmd.$n"
     at=$(pipe_at "$cmd")
-    curl_part=${cmd:0:${at:-${#cmd}}}
-    eval "$curl_part -sS -o '$W/body.$n' -D '$W/hdrs.$n' -w '%{http_code} %{time_total}'" \
-      > "$W/meta.$n" 2> "$W/err.$n" || true
+    first=${cmd:0:${at:-${#cmd}}}
+    if [[ "$cmd" == grpcurl\ * ]]; then
+      t0=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+      eval "$first" > "$W/body.$n" 2> "$W/err.$n"; rc=$?
+      t1=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+      awk -v rc="$rc" -v a="$t0" -v b="$t1" 'BEGIN { printf "grpc %s %.3f", rc, b - a }' > "$W/meta.$n"
+    else
+      eval "$first -sS -o '$W/body.$n' -D '$W/hdrs.$n' -w '%{http_code} %{time_total}'" \
+        > "$W/meta.$n" 2> "$W/err.$n" || true
+    fi
     if [ -n "$at" ]; then
       eval "cat '$W/body.$n' | ${cmd:at+1}" > "$W/piped.$n" 2>> "$W/err.$n" || true
     fi
@@ -132,7 +142,7 @@ LAYOUT='def lay($d; $ind):
 K=$'\033[34;1m'
 
 # Prints the saved results. The command line is always the full command, as written.
-# A piped command shows its own output unchanged. A plain curl command shows the body:
+# A piped command shows its own output unchanged. A plain command shows the body:
 # mode "depthN" lays JSON out N levels deep; mode "raw" prints it as the server sent it.
 render() {
   mode=$1
@@ -155,10 +165,20 @@ render() {
         cat "$W/body.$i"; [ -n "$(tail -c 1 "$W/body.$i")" ] && echo
       fi
     fi
-    meta=$(cat "$W/meta.$i"); code=${meta%% *}
+    meta=$(cat "$W/meta.$i")
     ms=$(awk -v s="${meta##* }" 'BEGIN { printf "%.0f", s * 1000 }')
-    color=$G; case "$code" in [45]*|000) color=$R ;; esac
-    printf '%sHTTP %s%s %s- %s ms%s\n\n' "$color$B" "$code" "$N" "$D" "$ms" "$N"
+    if [[ "$meta" == grpc\ * ]]; then
+      rc=$(echo "$meta" | awk '{ print $2 }')
+      if [ "$rc" = 0 ]; then status="gRPC OK" color=$G
+      else
+        gc=$(sed -n 's/^ *Code: *//p' "$W/err.$i" | head -1)
+        status="gRPC ${gc:-error (exit $rc)}" color=$R
+      fi
+    else
+      code=${meta%% *}; status="HTTP $code"
+      color=$G; case "$code" in [45]*|000) color=$R ;; esac
+    fi
+    printf '%s%s%s %s- %s ms%s\n\n' "$color$B" "$status" "$N" "$D" "$ms" "$N"
   done
 }
 
@@ -276,7 +296,7 @@ end run
 APPLESCRIPT
 
 LAUNCH="clear; bash '$RUN' '$WORK' '$REQUESTS' '$HEADERS'; exit"
-WID=$(osascript "$WORK/launch.applescript" "$LAUNCH" "$BOUNDS" "$PROFILE" "$BASE_FONT" "${TITLE:-curl verification}")
+WID=$(osascript "$WORK/launch.applescript" "$LAUNCH" "$BOUNDS" "$PROFILE" "$BASE_FONT" "${TITLE:-request verification}")
 
 for _ in $(seq 1 1200); do [ -f "$WORK/done" ] && break; sleep 0.05; done
 [ -f "$WORK/done" ] || { echo "timed out waiting for the requests to finish (window $WID)" >&2; touch "$WORK/release"; exit 1; }

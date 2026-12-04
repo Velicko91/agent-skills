@@ -57,7 +57,8 @@ Read each changed file in full, not only the diff. Also read the files that impo
 Read the repo rules for Section F:
 1. Find each `AGENTS.md` and `CLAUDE.md` in the repo root, and in each folder from the root down to a changed file.
 2. Read each file that they import with `@<path>`.
-3. Number the rules `R1`, `R2`, …, one for each top-level bullet or numbered item. A sub-bullet belongs to its parent rule.
+3. Read `rules/<repo-name>.local.md` in this skill directory if it exists. `<repo-name>` is the last part of `git remote get-url origin`, without `.git`. It holds the user's own review rules for that repo, kept out of the repo. Its Source is `rules/<repo-name>.local.md:<line>`.
+4. Number the rules `R1`, `R2`, …, one for each top-level bullet or numbered item. A sub-bullet belongs to its parent rule.
 
 ### Step 3 — Triage each finding ⟨ph:c68db7bb⟩
 

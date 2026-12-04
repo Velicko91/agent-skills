@@ -25,12 +25,14 @@ When invoked:
 3. If the repo is checked out locally, use Read/Grep/Glob to inspect
    surrounding code. A diff alone hides callers, tests, and conventions.
 4. Review the diff against the criteria below.
-5. Post one inline comment per finding (see **Posting**).
-6. Return a summary report to the caller.
+5. Run the **Security pass** (access control) — always, even when the diff looks unrelated to auth.
+6. Post one inline comment per finding (see **Posting**).
+7. Return a summary report to the caller.
 
 Review criteria — flag only what you can justify:
-- **Critical** — runtime errors, security holes, data corruption, variables
-  used before definition
+- **Critical** — runtime errors, security holes (especially broken access
+  control — see the **Security pass**), data corruption, variables used before
+  definition
 - **Important** — wrong in edge cases, silent failures, missing error
   handling, performance traps, `raise e` instead of `raise`
 - **Minor** — style inconsistencies, redundant code, unclear naming
@@ -47,6 +49,31 @@ and tests that don't test the changed code.
 
 **IGNORE unused and missing imports entirely.** Do not comment on them at any
 severity — linters catch those and the noise is not wanted.
+
+## Security pass — access control
+
+Run this pass on every review. Its one question: can the caller reach data that
+is not theirs, or do something they lack permission for? Flag each finding as
+**Critical**. When the diff alone cannot show the check exists, read the handler
+and its middleware with Read/Grep before you flag or clear it.
+
+- **Broken object-level authorization (IDOR):** an ID from the request (path,
+  query, body) is loaded or written without checking the resource belongs to
+  the caller's user, business, or account. Every lookup by a caller-supplied ID
+  needs an ownership or scope check.
+- **Missing permission or scope check:** the endpoint authenticates the caller
+  but never verifies they may perform this action on this resource. A new write
+  must enforce the caller's role, scope, or approval rule.
+- **Cross-tenant reads:** a list, search, or filter is not constrained to the
+  caller's business or account, so it can return or enumerate other tenants'
+  rows.
+- **Over-broad response:** the response exposes fields or related entities the
+  caller should not see — another user's data, internal flags, other
+  businesses' identifiers.
+- **Scope widening:** the change loosens an existing check, widens a query, or
+  adds a field to a response without a matching authorization check.
+
+For each, name the resource, the caller-supplied input, and the missing check.
 
 ## Posting — inline only
 

@@ -25,6 +25,7 @@ Review the branch, run the checks, then open a pull request.
 | `--ready` | A regular PR. This is the only way to skip draft. |
 | `--draft` | Draft. It is already the default. |
 | `--no-copilot` | Skip the Copilot review request |
+| `--no-codex` | Skip the Codex second-opinion review in Step 2 |
 | `--no-delegate` | Run every step on the session model |
 | `--skip-code-review` | Skip Step 2 |
 | `--no-review` | In Step 3, check only that test files exist |
@@ -46,6 +47,8 @@ Read `~/.claude/config.local.json` for `jira.host` and `linear.workspace` before
 
 To change the subagent model, edit `model:` in `~/.claude/agents/pr-author.md`.
 
+Step 2 runs two reviewers in parallel: Claude (`/review-code`, opus) and Codex (OpenAI, `codex exec`, read-only), both at high effort. It auto-fixes every real issue from either, and stops only for design or judgment calls. Turn Codex off with `--no-codex`.
+
 ## Workflow
 
 ### Step 1 — Read the branch ⟨ph:3d669dd6⟩
@@ -61,33 +64,49 @@ If you create a new branch, use `{type}/{ticket}-{description}`. `type` is one o
 
 Run `~/.claude/skills/verify-stamp/stamp.sh check review`. If it prints `FRESH`, an earlier step (for example `/implement-ticket`) reviewed this exact content with no Critical or Major issue. Skip Steps 2 and 3, and report `review: reused — clean on this exact content at <date>`.
 
-Otherwise run `/review-code full+report-only --branch <base>`. If it reports no Critical or Major issue, run `stamp.sh record review clean`; else run `stamp.sh record review blocking`.
+Otherwise run two reviewers over the same branch, both at high effort, at the same time. Two models find different bugs, and running them together costs no extra wall-clock time.
 
-If it reports critical or major issues, list all issues with numbers, grouped by severity:
+1. **Start Codex (high) in the background first**, so it reviews while Claude reviews. Skip it only if `--no-codex`, `--no-delegate`, or `--skip-code-review` is set, or `command -v codex` finds nothing. Run it read-only, so it cannot change a file. Use Bash `run_in_background`:
+
+   ```bash
+   codex exec -s read-only --skip-git-repo-check -C "$(git rev-parse --show-toplevel)" \
+     -c model_reasoning_effort="high" -o /tmp/codex-pr-review.md \
+     "Review this branch against <base>. Run: git diff <base>...HEAD. Report only real Critical and Major correctness bugs, security problems, and clear design flaws. Write each as 'SEVERITY · file:line · issue · why it matters · fix'. Prefix a design or architecture item with DESIGN. If there are none, write exactly: No blocking issues. Do not edit any file."
+   ```
+
+   Codex needs a one-time login (`codex login`). Until then it returns `401`; treat that as a Codex error below.
+
+2. **Run Claude (high)** while Codex runs: `/review-code full+report-only --branch <base>`. `review-code` is pinned to opus; run this session at high effort.
+
+When both finish, read `/tmp/codex-pr-review.md` and the Claude findings. If Codex errored or returned nothing usable, say so in one line and continue with Claude only; never block the PR on a Codex failure.
+
+Merge the two into one report with three groups, each item as `severity · file:line · issue`:
 
 ```
-## Code Review Issues
+## Review — Claude (high) + Codex (high)
 
-### Critical
-1. **[orders.py:143]** `payload` may not be defined if the download fails
+### Both reviewers flagged
+- Critical · orders.py:143 · `payload` undefined when the download fails
 
-### Major
-2. **[orders.py:144]** Use `raise` instead of `raise e` to keep the traceback
+### Claude only
+- Major · orders.py:144 · `raise e` drops the traceback
 
-### Minor
-3. **[test_orders.py:516]** Redundant pytest import (already at module level)
+### Codex only
+- Major · client.py:88 · missing timeout on the upstream call
 ```
 
-Then ask:
+Then act, following the autonomy gate:
 
-```
-Which issues should I fix before creating the PR?
-- "all", "critical", or numbers such as "1,2"
-- "skip" to continue without fixes
-- or your own instructions
-```
+- **Auto-fix every real issue from either reviewer.** A real issue is a correctness bug, a security problem, or a clear defect with one obvious fix. Fix each with Edit, one change at a time, then re-run the affected tests. Report each fix as one line.
+- **Stop for anything that needs the user.** A `DESIGN` item, a behaviour change, a trade-off, or a fix that is not obvious — do not change it. List these and STOP and WAIT:
 
-STOP and WAIT. Fix the selected issues, review again, and continue only when the user approves.
+  ```
+  These need your decision before I open the PR:
+  1. DESIGN · orders.py:40 · resolve the address in the API layer vs the service — <options>
+  Reply with what to do for each, or "skip" to open the PR without them.
+  ```
+
+After the auto-fixes, run `/review-code full+report-only --branch <base>` once more over the fixed code, then `stamp.sh record review clean` if it is clean, else `stamp.sh record review blocking`. The stamp records the `/review-code` result; Codex findings are advice.
 
 ### Step 3 — Test coverage ⟨ph:2a2001d2⟩
 

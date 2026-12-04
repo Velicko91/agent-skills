@@ -15,6 +15,7 @@ Inspect the code behind the user's bullets, and create a ticket that states the 
 - NEVER write implementation details: no file lists, no function names as instructions, no test names, no migration plans, no size estimates. The implementer decides those.
 - Acceptance criteria describe observable outcomes, never code changes.
 - One ticket for each repository, if the work spans several.
+- Put a ticket in a project only when the work is necessary to finish that project. Otherwise create it with no project, even in a project context. `--project` overrides this.
 - Split on outcomes that can be delivered alone, never on size or on implementation layers.
 - Follow the rules of the tracker adapter on every call.
 
@@ -31,7 +32,7 @@ Follow "Select the tracker" in `~/.claude/skills/tracker/skill.md`, and read the
 | `--priority <0-4 \| urgent \| high \| medium \| low>` | The priority. Default: none. |
 | `--assignee <email \| name \| "me">` | The assignee |
 | `--parent <ID>` | Make it a sub-issue |
-| `--project <name\|id>` | The project |
+| `--project <name\|id>` | The project. Default: none; see the project rule in Hard rules. |
 | `--cycle [<name\|number\|id>]` | The cycle. With no value, the current cycle of the team. |
 | `--milestone <name\|id>` | The project milestone |
 | `--estimate <n>` | The estimate |
@@ -106,7 +107,7 @@ The acceptance criteria are the contract:
 
 ### Step 5 — Create
 
-1. Resolve the lookups: the current cycle for `--cycle` with no value, the label for each new `--label` (an existing close match, or create it), and the team ID if the adapter needs it.
+1. Resolve the lookups: the current cycle for `--cycle` with no value, the label for each new `--label` (an existing close match, or create it), and the team ID if the adapter needs it. Set the project only from `--project`, or when the ticket is necessary to finish a project (Hard rules); otherwise leave it empty.
 2. Create each ticket with the Create tool and fields of the adapter. Pass the state explicitly.
 3. Link the siblings of a multi-repo split.
 

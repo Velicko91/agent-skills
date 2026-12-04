@@ -1,19 +1,19 @@
 ---
 name: make-curl-png
-description: Runs curl requests against a local service, captures the requests and responses in a fixed-size Terminal.app window as a PNG, and attaches it to the PR after confirmation. Use for "curl screenshot", "PR verification proof", or "/make-curl-png".
+description: Runs curl or grpcurl requests against a local service, captures the requests and responses in a fixed-size Terminal.app window as a PNG, and attaches it to the PR after confirmation. Use for "curl screenshot", "PR verification proof", or "/make-curl-png".
 user-invocable: true
-allowed-tools: Bash(~/.claude/skills/make-curl-png/capture.sh *), Bash(TOKEN=* ~/.claude/skills/make-curl-png/capture.sh *), Bash(curl *), Bash(mkdir *), Bash(ls *), Bash(gh pr view *), Bash(gh pr edit *), Write, Read
+allowed-tools: Bash(~/.claude/skills/make-curl-png/capture.sh *), Bash(TOKEN=* ~/.claude/skills/make-curl-png/capture.sh *), Bash(curl *), Bash(grpcurl *), Bash(mkdir *), Bash(ls *), Bash(gh pr view *), Bash(gh pr edit *), Write, Read
 model: sonnet
 ---
 
 # Make Curl PNG
 
-Run curl requests against a running service, and save a screenshot of the requests and responses as proof of testing for a PR.
+Run curl or grpcurl requests against a running service, and save a screenshot of the requests and responses as proof of testing for a PR.
 
 ## Hard rules
 
 - NEVER run a request that changes data before the user confirms it (Step 2).
-- NEVER send a request to a host other than `localhost`, `127.0.0.1`, or `[::1]` without the user's confirmation, because the screenshot proves nothing about a host the user did not choose.
+- NEVER send a request to a host other than `localhost`, `127.0.0.1`, or `[::1]` without the user's confirmation, because the screenshot proves nothing about a host the user did not choose. A `kubectl port-forward` on `localhost` counts as `localhost`; name its target (for example `preview-42`) in `--title`.
 - NEVER attach a screenshot to a PR without a yes in this conversation, even if a caller skill asked for it, because the whole team sees a PR description.
 - ALWAYS use `capture.sh`. Do not write a new AppleScript, because the fixed window keeps every screenshot the same.
 - ALWAYS show every command in full, exactly as it ran. NEVER run a filter, check, or step outside the screenshot and present its result as proof.
@@ -28,21 +28,22 @@ Run curl requests against a running service, and save a screenshot of the reques
 - The app that runs Claude Code has **Screen Recording** permission (System Settings → Privacy & Security → Screen & System Audio Recording). Without it, `screencapture` fails with "could not create image from window".
 - The first run asks for permission to control Terminal.app. Allow it.
 - The service under test runs already.
+- For gRPC: `grpcurl`, and either server reflection or a protoset (`-protoset <file>`).
 - `jq` is optional. With `jq`, a JSON response shows one top-level property per line, with colored keys.
 - To attach to a PR: gh 2.103.0 or newer (`--attach`). With an older gh, the skill prints the file path.
 
 ## Arguments
 
 ```
-/make-curl-png [--title "<text>"] [--name <test-case>] [--headers] [--depth 2] [--out <path>] [--pr <number|url>] [--no-attach] <curl command(s) or METHOD URL [body]>
+/make-curl-png [--title "<text>"] [--name <test-case>] [--headers] [--depth 2] [--out <path>] [--pr <number|url>] [--no-attach] <curl or grpcurl command(s) or METHOD URL [body]>
 ```
 
 | Argument | Default | Effect |
 |---|---|---|
-| curl commands | required | One or more full curl commands. A command can end in a short pipe, such as `\| jq '.data \| length'`. |
+| commands | required | One or more full curl or grpcurl commands. A command can end in a short pipe, such as `\| jq '.data \| length'`. |
 | `METHOD URL [body]` | — | A short form. The skill builds the curl command. |
 | `--title "<text>"` | none | A header line in the screenshot, for example the ticket and the endpoint |
-| `--headers` | hidden | Show the response headers. Use it only if the user asks, or the PR tests a header. |
+| `--headers` | hidden | Show the response headers of a curl command. Use it only if the user asks, or the PR tests a header. |
 | `--depth 2` | one level | Lay out two JSON levels, one property per line. Use it if the compared values are nested, for example `limits.daily`. |
 | `--name <test-case>` | from Step 1 | The file name of the test case, for example `get-card-unknown-id-returns-404` |
 | `--out <path>` | `/tmp/make-curl-png/<test-case>.png` | The full PNG path. Overrides `--name`. |
@@ -53,9 +54,10 @@ Fixed by `capture.sh`: the window is 3/4 of the main screen, top-left, with a da
 
 ## Nothing hidden
 
-- Prefer one plain `curl` command for each request. The script lays out its response with one line for each top-level JSON property.
+- Prefer one plain `curl` or `grpcurl` command for each request. The script lays out its response with one line for each top-level JSON property.
+- A curl command ends with `HTTP <code> - <n> ms`. A grpcurl command ends with `gRPC OK` or `gRPC <Code>` (for example `gRPC InvalidArgument`), and its `ERROR:` lines show in red above it.
 - Use a pipe only if the proof needs it, for example `curl ... | jq '.data | length'` to show a count. The screenshot shows the full command and the output of the pipe unchanged.
-- Allow `curl` plus at most two pipe steps. NEVER use `;`, `&&`, `$(...)`, a redirect, or a script, because a reader cannot check them from the picture. A variable such as `"$CARD_ID"` is allowed.
+- Allow `curl` or `grpcurl` plus at most two pipe steps. NEVER use `;`, `&&`, `$(...)`, a redirect, or a script, because a reader cannot check them from the picture. A variable such as `"$CARD_ID"` is allowed.
 - The commands run in a new Terminal shell with none of your environment variables. Only the variables of the requests file and the `--secret` values exist there.
 
 ## Variables
@@ -70,7 +72,7 @@ curl -X DELETE "http://localhost:8080/v1/cards/$CARD_ID/fields/$FIELD_ID" -H "Au
 
 - Write a variable line as `NAME=value` or `NAME='value'`. The name is upper case, and the value is literal, with no `$`, backtick, or `;`. `capture.sh` refuses any other line.
 - Name a variable for what the ID is: `CARD_ID`, `TRANSACTION_ID`, `LINE_ID`, `OPTION_ID`. If two IDs have the same type, add what makes them different, for example `SOURCE_ACCOUNT_ID` and `TARGET_ACCOUNT_ID`.
-- Put each UUID in a variable, also a UUID in a body or a query. Quote a body with `"` so the variable expands, for example `-d "{\"option_ids\":[\"$OPTION_ID\"]}"`.
+- Put each UUID in a variable, also a UUID in a body or a query. Quote a body with `"` so the variable expands, for example `-d "{\"option_ids\":[\"$OPTION_ID\"]}"`. A grpcurl `-d` body works the same way: `grpcurl -plaintext -d "{\"card_id\":\"$CARD_ID\"}" localhost:50051 acme.v1.CardService/GetCard`.
 - In a `jq` filter, pass the variable with `--arg`, because single quotes stop the shell from expanding it: `jq --arg id "$FIELD_ID" '[.fields[] | select(.field_id == $id)]'`.
 - Pass the token in the environment of `capture.sh`, and name it with `--secret TOKEN`. The script gives it to the Terminal shell, and the screenshot shows `$ TOKEN=<hidden>` above the other variables. Use the same flag for each other secret, for example an API key.
 
@@ -91,13 +93,15 @@ A `204` from `DELETE` does not prove that the value is gone. The screenshot of a
 ### Step 1 — Build the request list
 
 1. Parse the flags. The rest of the input is the requests.
-2. Make each request one curl command on one line:
+2. Make each request one curl or grpcurl command on one line:
    - Join a command with `\` line continuations into one line.
    - Expand `METHOD URL [body]` to `curl -X METHOD 'URL'`. With a body, add `-H 'Content-Type: application/json' -d '<body>'`.
-   - Remove `-i`, `-v`, `-o`, `-s`, `-w`, and `-D`, because they conflict with the flags of the script.
+   - In a curl command, remove `-i`, `-v`, `-o`, `-s`, `-w`, and `-D`, because they conflict with the flags of the script.
+   - In a grpcurl command, keep the flags as given (`-plaintext`, `-protoset`, `-d`, `-H`), and remove `-v`, because its output hides the response.
+   - Put a gRPC token in `-H "authorization: Bearer $TOKEN"`.
    - Replace each UUID with a variable, and add its line at the top, as "Variables" says. Use one variable for a UUID that occurs more than once.
    - Replace the token with `$TOKEN`, and keep its value only for the `--secret TOKEN` call in Step 3.
-3. If a command does not start with `curl `, stop and show it to the user.
+3. If a command does not start with `curl ` or `grpcurl `, stop and show it to the user.
 4. If a command has `;`, `&&`, `$(...)`, a redirect outside quotes, or more than two pipe steps, propose a simpler command or two commands. STOP and WAIT.
 5. If a command is a `DELETE` without a `GET` before and after it, add the missing `GET`.
 6. If a host is not in the allowed list, list it and ask for confirmation. STOP and WAIT.
@@ -112,12 +116,18 @@ A `204` from `DELETE` does not prove that the value is gone. The screenshot of a
    | `GET /v1/cards/unknown` → 404 | `get-card-unknown-id-returns-404` |
    | `PUT /v1/transactions/<uuid>/fields/<uuid>` without a scope | `put-transaction-field-missing-scope-returns-403` |
    | `curl .../cards \| jq '.data \| length'` | `list-cards-count` |
+   | `grpcurl ... acme.v1.CardService/CreateCard` with `limit: 0` | `create-card-zero-limit-returns-invalid-argument` |
 
 8. If `ls /tmp/make-curl-png/<test-case>.png` finds the file, tell the user that the new capture replaces it.
 
 ### Step 2 — Confirm requests that change data
 
-If a request uses `POST`, `PUT`, `PATCH`, or `DELETE` (with `-X`, `--request`, or a `-d`/`--data` body), show the list and ask: "These requests change data. Run them? (yes / edit)". STOP and WAIT. If every request only reads, skip this step.
+A request changes data if it is one of these:
+
+- a curl command with `POST`, `PUT`, `PATCH`, or `DELETE` (with `-X`, `--request`, or a `-d`/`--data` body)
+- a grpcurl command whose method name does not start with `Get`, `List`, or `Search`, or that the user says writes
+
+If a request changes data, show the list and ask: "These requests change data. Run them? (yes / edit)". STOP and WAIT. If every request only reads, skip this step.
 
 ### Step 3 — Capture
 
@@ -159,6 +169,7 @@ If a request uses `POST`, `PUT`, `PATCH`, or `DELETE` (with `-X`, `--request`, o
 | # | Request | Status | Time |
 |---|---------|--------|------|
 | 1 | GET /cards/card_123 | 200 | 12 ms |
+| 2 | gRPC acme.v1.CardService/GetCard | NotFound | 8 ms |
 ```
 
 ### Step 5 — Attach to the PR (unless `--no-attach`)
@@ -191,6 +202,7 @@ If a request uses `POST`, `PUT`, `PATCH`, or `DELETE` (with `-X`, `--request`, o
 - `/make-curl-png --title "PROJ-1234 - create a card" POST http://localhost:8080/v1/cards {"name":"Travel"}`
 - `/make-curl-png curl http://127.0.0.1:8080/v1/cards | jq '.data | length'`
 - `/make-curl-png --pr 123 --title "PROJ-1234 - get a card" curl http://localhost:8080/v1/cards/card_123`
+- `/make-curl-png --title "PROJ-1234 - preview-42 - get a card" grpcurl -plaintext -protoset /tmp/acme.binpb -d '{"card_id":"…"}' localhost:50051 acme.v1.CardService/GetCard`
 
 ## Retry
 

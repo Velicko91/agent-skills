@@ -24,6 +24,7 @@ Build a reviewed plan from a ticket or a description. Get approval, then impleme
 - NEVER change a feature flag. Report the flag and the value it needs, because the user owns the rollout.
 - Use `date -u +%Y-%m-%d` for every date. NEVER guess today's date.
 - ALWAYS update the PR description after each push to an open PR, as "PR description" says. A stale description describes code that is not on the branch.
+- When the PR opens, start pr-steward to watch it until it merges or closes, as Phase 8 step 7 says.
 - If an outside state blocks an action, start a retry job, as "Retry a blocked action" says. Do not stop and wait for the user.
 - Write a phase marker when each phase starts, as `~/.claude/skills/phase-markers/skill.md` says. The ID is the `⟨ph:…⟩` on the phase heading.
 
@@ -54,7 +55,7 @@ Run `/work-log status`. Show its output first. It lists the open work, the work 
 
 - If the ticket in `$ARGUMENTS` has an open entry, say so, and offer to resume it with its `claude --resume` command.
 - If the entry is `merged`, continue at Phase 9. If it is `dev-tested`, continue at Phase 10.
-- If this session is resumed and its PR is open, first catch up on what happened without it: read the new PR comments and replies (`gh pr view <pr> --comments`) and the commits since your last one (`git log --oneline <your last commit>..origin/<branch>`). Tier 1 of `/sweep-pr-comments` fixes simple review comments in a fresh session, so this session did not see those changes.
+- If this session is resumed and its PR is open, first catch up on what happened without it: read the new PR comments and replies (`gh pr view <pr> --comments`) and the commits since your last one (`git log --oneline <your last commit>..origin/<branch>`). Tier 1 of `/sweep-pr-comments` fixes simple review comments in a fresh session, so this session did not see those changes. Then make sure pr-steward watches the PR; if it does not, start it with `/pr-steward <pr>`.
 ### Phase 1 — Load the issue ⟨ph:92c74439⟩
 
 If `$ARGUMENTS` matches the URL or ID pattern of the adapter (Identify):
@@ -242,36 +243,46 @@ Without `--no-incremental`, commit the fixes of each review round in Phase 8 and
    Files changed:
    - <file>: <what changed>
 
-   Docker test: passed | skipped — <reason>
+   Test target: Docker | EE — <reason>
+   Docker test: passed | skipped — <reason> | EE after the PR opens
    Screenshots: <PNG paths, or none>
 
    Run /create-pr when ready to open a pull request.
    ```
 7. When the PR is open, run `/work-log update --branch <branch> --pr <url> --status in-review`. Show the PR and its commits as links, as `~/.claude/skills/github-links/skill.md` says.
+   - If Phase 8a chose the EE, run `/test-on-ee <pr> <ticket> --evidence` at once. If a test fails, fix it as in Phase 8a step 4, and push the fix to the PR.
    - If Phase 8a saved screenshots, ask: "Attach the screenshots to <PR>?" After a yes, run `/make-curl-png --pr <url>` with the same requests.
+   - Start pr-steward at once, with no question: run `/pr-steward <url>`. It watches the PR until it merges or closes, fixes real CI failures, and runs `/fix-pr-comments` on its own, and it asks you only when a decision is yours. It arms a background job in this session, so it does not block the conversation.
 8. Start the merge check at once, with no question. Run this with Bash `run_in_background`:
 
    ```bash
    while s=$(~/.claude/skills/work-log/worklog.py merged --branch <branch>) && [ "$s" = no ]; do sleep 3600; done; echo "${s:-error}"
    ```
 
-   The loop uses no model tokens until it exits, and it stops when the session closes. When it exits:
+   pr-steward (step 7) also notices the merge, but it only watches CI and comments; this loop is what moves the ticket to Phase 9, so keep both. The loop uses no model tokens until it exits, and it stops when the session closes. When it exits:
    - `yes`: send a PushNotification `<TICKET> merged`, and start Phase 9.
    - `closed`: tell the user that the PR is closed without a merge. The entry is now `abandoned`.
    - `error`: show the error of the script. Do not start the loop again.
 
-### Phase 8a — Local Docker test ⟨ph:c4c549b2⟩
+### Phase 8a — Local Docker test or EE ⟨ph:c4c549b2⟩
 
 Phase 8 step 5 runs this phase. Run it after the reviews, because a defect on the running stack must not reach `/create-pr`, and the unit tests mock the request binding, the middleware, and the flag client.
 
-1. Skip the phase, and give the reason in the ready report, if either of these is true:
-   - The change touches only docs, CI, or config.
-   - `~/.claude/skills/docker-test/rules/<repo>.local.md` does not exist. `<repo>` is the last part of `git remote get-url origin`, without `.git`.
-2. From the worktree, run `/docker-test <what is tested>`. Name each acceptance criterion and each new error case in `<what is tested>`.
+1. Skip the phase, and give the reason in the ready report, if the change touches only docs, CI, or config.
+2. Choose the test target from the diff, and give the reason in the ready report:
+
+   | Target | When |
+   |---|---|
+   | Docker | A small change: a fix, a validation, a field, or new behaviour of an existing endpoint |
+   | EE (ephemeral environment, `/test-on-ee`) | A larger change: a new endpoint or operation, a release of hidden operations, a new call to another service, a migration, or a change across several services |
+
+   If the diff does not clearly fit one row, ask: "Test on Docker or on an EE? <one-line reason for each>". STOP and WAIT. An EE needs the PR, so with EE skip steps 3–5. Phase 8 step 7 runs `/test-on-ee` when the PR is open.
+   - With Docker, also skip the phase if `~/.claude/skills/docker-test/rules/<repo>.local.md` does not exist. `<repo>` is the last part of `git remote get-url origin`, without `.git`.
+3. From the worktree, run `/docker-test <what is tested>`. Name each acceptance criterion and each new error case in `<what is tested>`.
    - If the change adds a feature flag, test the flag on and off. Use the local flag setting that the rules file names. If it names none, ask the user.
    - If another session holds the lock, ask whether to wait (`--wait`) or skip. In an automated run, skip the phase and report it.
-3. If a test fails, STOP. Show the failure, fix it, and run the full suite with the test stamp rules. Then run Phase 8 again from step 1, because the fix changes the reviewed content.
-4. Save the proof: run `/make-curl-png --no-attach` for one or two representative requests, for example one success and one new error case. Keep the PNG paths for the ready report.
+4. If a test fails, STOP. Show the failure, fix it, and run the full suite with the test stamp rules. Then run Phase 8 again from step 1, because the fix changes the reviewed content.
+5. Save the proof: run `/make-curl-png --no-attach` for one or two representative requests, for example one success and one new error case. Keep the PNG paths for the ready report.
 
 ### Phase 9 — After the merge ⟨ph:8c9baf91⟩
 
