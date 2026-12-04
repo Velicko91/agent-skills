@@ -17,6 +17,7 @@ No user can answer, for example when `/sweep-pr-comments` runs this skill from c
 - Review and commit each fix with `/review-code` as in Step 5b, before the replies. Undo a fix that has a Critical or Major issue, and reply `Claude AI: No change — the fix did not pass review.`
 - Push as in Step 7, with `push.sh`. If it reports a conflict, resolve it as in Step 7. If it cannot be resolved safely, abort the merge, push nothing, and report the files for a person to decide. NEVER force-push.
 - Do not offer a retry in the report.
+- Post only the replies to bot comments (a login ending in `[bot]`, Copilot, or an AI reviewer account). Hold each reply to a person's comment, and list it in the report with its full text for the user to approve, because a person reads it as the user speaking.
 - With `--escalate` or `--only`, also read `tiers.md`. In tier 1, escalate instead of the "Design / architecture" and "Ambiguous" replies. In tier 2, `tiers.md` replaces those two rows.
 
 ## Scope guard (every automated run)

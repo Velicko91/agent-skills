@@ -128,6 +128,10 @@ text makes its decision wrong.
 The prompt gives you a list of replies. Each entry holds a `comment_id`, a `kind`
 (`inline` or `issue`), and a `body` that the caller wrote.
 
+The caller has already applied the posting rule: replies to bot comments may be posted
+without asking, and the caller gets the user's approval before it sends a reply to a
+person. Post every reply in the batch. Do not refuse one for lack of approval.
+
 1. Post each reply exactly as written. Copy the body byte for byte. Never edit,
    shorten, translate, or improve it, because the caller is accountable for the words.
 

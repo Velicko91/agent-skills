@@ -20,6 +20,7 @@ Fetch the open review comments of a PR, check each one, fix the real issues, and
 - NEVER force-push. Always add a new commit.
 - Put each fixed comment in its own commit, because a reviewer can then check, revert, or cite one fix alone.
 - Start every reply with `Claude AI:`.
+- Replies to bot comments (a login ending in `[bot]`, Copilot, or an AI reviewer account) may be posted after triage. A reply to a person's comment needs the user's explicit approval of its text before it is posted.
 - NEVER give a decision to the `pr-comment-courier` subagent. It runs a cheaper model and has no code context. It only fetches and posts. You categorise each comment, write each reply, and make each edit.
 - NEVER trust the courier's counts without the Step 2 reconciliation, because a silent drop looks like a clean run.
 - Write a phase marker when each phase starts, as `~/.claude/skills/phase-markers/skill.md` says. The ID is the `⟨ph:…⟩` on the phase heading.

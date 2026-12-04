@@ -66,6 +66,11 @@ Write all output in Simplified Technical English (ASD-STE100).
 - Write the body with hard line breaks: one short `-m` per line, or a message file. Do not pass a paragraph as one `-m` line.
 - Before a push, check the new commits: `git log --format=%b <base>..HEAD | awk 'length > 100'` must print nothing.
 
+## Pull requests
+
+- NEVER close a pull request without the user's permission, also for a moment or to reopen it at once, because closing can dismiss its approvals and tear down its ephemeral environment.
+- To run a check or a build again, push an empty commit or merge the base branch. If that is not enough, ask the user.
+
 ## cmux
 
 - If the user asks to pause or unpause this session, run `cmux-pause <4h | until <when> | off>`. Run `cmux-pause` with no arguments for the forms of `<when>`.

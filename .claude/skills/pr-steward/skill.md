@@ -1,11 +1,11 @@
 ---
-name: steward
-description: Watches a pushed pull request until it merges or closes. It fixes failing CI, and runs /fix-pr-comments for new review comments. It polls every minute while work happens, then backs off to ten minutes when idle. Use for "/steward", "watch my PR", or after a push.
+name: pr-steward
+description: Watches a pushed pull request until it merges or closes. It fixes failing CI, and runs /fix-pr-comments for new review comments. It polls every minute while work happens, then backs off to ten minutes when idle. Use for "/pr-steward", "watch my PR", or after a push.
 disable-model-invocation: true
 allowed-tools: "*"
 ---
 
-# Steward
+# PR Steward
 
 Watch one pull request in the background. React to failing CI and to new review comments. Stop when the PR merges or closes. The user can keep working with the agent while this runs.
 
@@ -18,7 +18,8 @@ Watch one pull request in the background. React to failing CI and to new review 
 - NEVER force-push. Add a new commit. Push only the PR branch.
 - Fix a failing check only when its cause is in the diff of this branch. For an unrelated or infrastructure failure, send a PushNotification and keep watching.
 - Give comment work to `/fix-pr-comments --unattended`. It alone judges and replies. Do not post comments from this skill.
-- A design or architecture decision is the user's. `/fix-pr-comments` leaves it unchanged; steward sends a PushNotification for it.
+- A reply to a bot comment (a login ending in `[bot]`, Copilot, or an AI reviewer account) may be posted without the user. A reply to a person's comment waits for the user: fix the code if allowed, hold the reply, and send a PushNotification with the reply text.
+- A design or architecture decision is the user's. `/fix-pr-comments` leaves it unchanged; pr-steward sends a PushNotification for it.
 - Run one tick job per PR. Before you arm a new job, delete the old one by its stored id.
 - The cron job lives only in this session. It stops when the session ends. Tell the user this at the start.
 
@@ -26,10 +27,10 @@ Watch one pull request in the background. React to failing CI and to new review 
 
 | Form | Effect |
 |---|---|
-| `/steward` | Watch the open PR of the current branch. |
-| `/steward <number \| url>` | Watch that PR. |
-| `/steward stop [<number>]` | Stop watching. Default: the PR of the current branch. |
-| `/steward --tick <key>` | One watch cycle. The cron job calls this. Not for a person. |
+| `/pr-steward` | Watch the open PR of the current branch. |
+| `/pr-steward <number \| url>` | Watch that PR. |
+| `/pr-steward stop [<number>]` | Stop watching. Default: the PR of the current branch. |
+| `/pr-steward --tick <key>` | One watch cycle. The cron job calls this. Not for a person. |
 
 Flags: `--min <1>` base minutes, `--max <10>` cap.
 
@@ -42,7 +43,7 @@ Flags: `--min <1>` base minutes, `--max <10>` cap.
 
 ## State
 
-Keep one file per PR at `~/.claude/steward/<key>.json`. `<key>` is `<owner>-<repo>-<number>`.
+Keep one file per PR at `~/.claude/pr-steward/<key>.json`. `<key>` is `<owner>-<repo>-<number>`.
 
 Fields: `pr`, `repo` (owner/name), `branch`, `worktree`, `interval`, `min`, `max`, `headSha`, `checksSig`, `lastCommentId`, `jobId`, `since`.
 
@@ -50,7 +51,7 @@ Fields: `pr`, `repo` (owner/name), `branch`, `worktree`, `interval`, `min`, `max
 
 ### Phase A — Start
 
-Run on `/steward` or `/steward <pr>`.
+Run on `/pr-steward` or `/pr-steward <pr>`.
 
 1. Resolve the PR and repo:
    ```bash
@@ -59,15 +60,15 @@ Run on `/steward` or `/steward <pr>`.
    git rev-parse --show-toplevel
    ```
    The worktree is the toplevel path. If there is no open PR, tell the user and stop.
-2. If a state file for this key exists and its `jobId` is still armed, say steward already watches this PR, and stop.
+2. If a state file for this key exists and its `jobId` is still armed, say pr-steward already watches this PR, and stop.
 3. Read the current signals, as "Signals" says: `headSha`, `checksSig`, `lastCommentId`.
 4. Write the state file with `interval = min`.
 5. Arm the first tick, as "Backoff" says, with the base interval.
-6. Print one line: `👁  Watching <pr> every <min>m, backing off to <max>m. Stop with /steward stop <number>.` Say the job lives only in this session.
+6. Print one line: `👁  Watching <pr> every <min>m, backing off to <max>m. Stop with /pr-steward stop <number>.` Say the job lives only in this session.
 
 ### Phase B — Tick
 
-Run on `/steward --tick <key>`. Read the state file first.
+Run on `/pr-steward --tick <key>`. Read the state file first.
 
 1. Read the PR state:
    ```bash
@@ -93,7 +94,7 @@ Run on `/steward --tick <key>`. Read the state file first.
 
 ### Phase C — Stop
 
-Run on `/steward stop [<number>]`.
+Run on `/pr-steward stop [<number>]`.
 
 1. Resolve the key. Read the state file.
 2. Delete the job: `CronDelete` with the stored `jobId`.
@@ -130,17 +131,17 @@ Arm the next tick as a one-shot cron job, so only one tick is pending and the in
    ```bash
    date -v+<N>M +'%M %H %d %m'
    ```
-3. Call `CronCreate` with `recurring: false`, `cron` set to `<minute> <hour> <dom> <month> *`, and `prompt` set to `/steward --tick <key>`.
+3. Call `CronCreate` with `recurring: false`, `cron` set to `<minute> <hour> <dom> <month> *`, and `prompt` set to `/pr-steward --tick <key>`.
 4. Store the returned job id in `jobId`.
 
 The idle interval doubles each tick: 1, 2, 4, 8, then the 10 minute cap. An event resets it to the base.
 
 ## Examples
 
-- `/steward` — watch the current branch's PR.
-- `/steward 1234` — watch PR 1234.
-- `/steward --max 15 https://github.com/acme/widgets/pull/1234` — watch, cap at 15 minutes.
-- `/steward stop 1234` — stop watching PR 1234.
+- `/pr-steward` — watch the current branch's PR.
+- `/pr-steward 1234` — watch PR 1234.
+- `/pr-steward --max 15 https://github.com/acme/widgets/pull/1234` — watch, cap at 15 minutes.
+- `/pr-steward stop 1234` — stop watching PR 1234.
 
 ## Retry
 
