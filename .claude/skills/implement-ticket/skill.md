@@ -18,7 +18,7 @@ Build a reviewed plan from a ticket or a description. Get approval, then impleme
 - NEVER use `git add .` or `git add -A`. Stage files by name.
 - NEVER script a code change (`sed -i`, `awk`, `perl -pi`, `python`, heredocs). Use Edit and Write only, one clear change at a time, with no bulk find-and-replace. Scripts are fine for reading code.
 - NEVER delete a work-log entry unless the user asks in this conversation. Silence, or approval of something else, is not permission.
-- NEVER run `/create-pr` automatically. The user does that.
+- Run `/create-pr` only at Phase 8 step 6, after the reviews are clean and the full suite passes, because it then reuses both stamps and repeats no work.
 - NEVER set `prod-tested` or move the ticket to done before the user confirms that each prod check passes. A merge or a dev test is not the end of the ticket.
 - NEVER send a call to a prod service, because a call on prod can change real customer data. Reading the prod release state and the prod logs is allowed, because it changes nothing.
 - NEVER change a feature flag. Report the flag and the value it needs, because the user owns the rollout.
@@ -211,24 +211,29 @@ A step is one logical change that builds and passes its own tests, usually 1–4
 
 If a step review finds a design problem, or a step needs a change that the plan does not have, STOP. Show the problem and ask how to continue, because the later steps build on this one.
 
-After the last step, run Phase 7, then Phase 8. The final `/review-code --branch` reads the whole branch again, but each step is already reviewed, so it looks mainly at how the steps fit together.
+After the last step, start Phase 7, and start Phase 8 at once while the suite runs. The final `/review-code --branch` reads the whole branch again, but each step is already reviewed, so it looks mainly at how the steps fit together.
 
 ### Phase 7 — Tests ⟨ph:17aabef4⟩
 
 With `--no-incremental`, first add or update the tests. Follow the patterns of the existing tests for that domain. Stage the tests after the source changes, so the diff is easy to review.
 
-Run the full test suite, with the test stamp rules in `~/.claude/skills/verify-stamp/skill.md`: `check tests` before the run, and `record tests passed|failed` after it. If a test fails, fix it and run the suite again. Without `--no-incremental`, commit the fix as its own commit, as in Phase 6a step 5.
+Run the full test suite with Bash `run_in_background`, with the test stamp rules in `~/.claude/skills/verify-stamp/skill.md`: `check tests` before the run, and `record tests passed|failed` when it finishes. Do not wait for it: start Phase 8 at once, because the suite takes minutes and the reviews do not need its result.
+
+- If a review round changes files while the suite runs, stop the suite with TaskStop, and start it again after the round is committed. A result for older content cannot become the stamp.
+- If a test fails, fix it, and start the suite again in the background. Without `--no-incremental`, commit the fix as its own commit, as in Phase 6a step 5.
 
 ### Phase 8 — Review and finish ⟨ph:2976f0d6⟩
 
 Without `--no-incremental`, commit the fixes of each review round in Phase 8 and Phase 8a as their own commit, as in Phase 6a step 5, before the next round. Then each round is a separate commit, and no fix stays staged.
 
+Steps 1 and 2 run at the same time as the Phase 7 suite. Start step 2 first, because it runs forked in the background, then run step 1.
+
 1. Run `/review-code --branch`: it reviews the whole change compared with the default branch (usually `main`), committed or not. Fix each real problem, stage it again, and run `/review-code --branch` again. Write down each false positive or intentional trade-off. When it finds no Critical or Major issue, run `~/.claude/skills/verify-stamp/stamp.sh record review clean`.
-   - If the review changed files, run the full suite again with the test stamp rules. Then `/create-pr` can reuse both stamps.
+   - If the review changed files, start the Phase 7 suite again, as Phase 7 says.
 2. Run the built-in Claude Code review at the high level: `/code-review high <branch>`. This is `code-review`, not the `/review-code` skill of step 1. It is a second review that is not anchored on step 1, so it finds other bugs.
    - Check each finding against the code. Fix each real one by hand with Edit, and write down each false positive.
    - Do not pass `--fix` or `--comment`, because each fix needs a check, and the PR does not exist yet.
-   - If you changed files, run the full suite again with the test stamp rules, and run `stamp.sh record review clean` again.
+   - If you changed files, start the Phase 7 suite again, and run `stamp.sh record review clean` again.
 3. Check that the ticket document is not staged:
    ```bash
    git diff --cached --name-only
@@ -236,7 +241,7 @@ Without `--no-incremental`, commit the fixes of each review round in Phase 8 and
    If it is staged, run `git restore --staged <document>` and tell the user.
 4. If `git ls-files <document>` shows that an earlier commit tracks the document, tell the user. Offer to add it to `.gitignore` and run `git rm --cached <document>`. Do not remove a tracked file without permission.
 5. Run Phase 8a. If it fails, STOP, and do not report ready.
-6. When both reviews find no blocking issue, and Phase 8a passes or is skipped, report:
+6. When both reviews find no blocking issue, the Phase 7 suite passes on the final content, and Phase 8a passes or is skipped, report:
    ```
    ✅ Ready for review
 
@@ -247,8 +252,9 @@ Without `--no-incremental`, commit the fixes of each review round in Phase 8 and
    Docker test: passed | skipped — <reason> | EE after the PR opens
    Screenshots: <PNG paths, or none>
 
-   Run /create-pr when ready to open a pull request.
+   Opening the PR with /create-pr.
    ```
+   Then run `/create-pr` at once. Check first that `stamp.sh check review` and `stamp.sh check tests` both print `FRESH`; if one does not, fix the cause before you run it, because `/create-pr` would run the review or the suite again.
 7. When the PR is open, run `/work-log update --branch <branch> --pr <url> --status in-review`. Show the PR and its commits as links, as `~/.claude/skills/github-links/skill.md` says.
    - If Phase 8a chose the EE, run `/test-on-ee <pr> <ticket> --evidence` at once. If a test fails, fix it as in Phase 8a step 4, and push the fix to the PR.
    - If Phase 8a saved screenshots, ask: "Attach the screenshots to <PR>?" After a yes, run `/make-curl-png --pr <url>` with the same requests.
