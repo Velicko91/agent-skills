@@ -82,7 +82,7 @@ Run when the watcher job exits. Read its output line and the state file.
 |---|---|
 | `MERGED` or `CLOSED` | Send a PushNotification: `<repo> #<number> <merged\|closed>`. Delete the state file. Do not start the watcher. Stop. |
 | `FAILED <names>` | Read the failing job with `gh run view <id> --log-failed`. Fix it only when the cause is in this branch, the cause is clear, and the fix needs no decision: edit the worktree, run the affected tests, commit the fix as its own commit, and push with `~/.claude/skills/safe-push/push.sh`. In every other case, send a PushNotification and change nothing. Then store `failedSig` as `<head>:<names>`. |
-| `CONFLICT <head>` | Resolve it with "Resolve a conflict" in `~/.claude/skills/safe-push/skill.md`, as an unattended run. Then store `dirtyHead` as `<head>`. |
+| `CONFLICT <head>` | Resolve it with "Resolve a conflict" in `~/.claude/skills/safe-push/SKILL.md`, as an unattended run. Then store `dirtyHead` as `<head>`. |
 | `COMMENT <kind> <id>` | Run `/fix-pr-comments --unattended <number>`. After it ends, read the newest id of each kind again, including its own replies, and store both. If its summary lists an item that needs the user, send a PushNotification: `<repo> #<number>: review needs your decision`. |
 | `ERROR <reason>` | Send a PushNotification with the reason. Start the watcher again once. If it fails again, stop and tell the user. |
 

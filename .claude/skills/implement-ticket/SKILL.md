@@ -26,7 +26,7 @@ Build a reviewed plan from a ticket or a description. Get approval, then impleme
 - ALWAYS update the PR description after each push to an open PR, as "PR description" says. A stale description describes code that is not on the branch.
 - When the PR opens, start pr-steward to watch it until it merges or closes, as Phase 8 step 7 says.
 - If an outside state blocks an action, start a retry job, as "Retry a blocked action" says. Do not stop and wait for the user.
-- Write a phase marker when each phase starts, as `~/.claude/skills/phase-markers/skill.md` says. The ID is the `⟨ph:…⟩` on the phase heading.
+- Write a phase marker when each phase starts, as `~/.claude/skills/phase-markers/SKILL.md` says. The ID is the `⟨ph:…⟩` on the phase heading.
 
 ## Arguments
 
@@ -45,7 +45,7 @@ Add `--no-incremental` to implement the whole plan at once, and to leave the cha
 
 ## Tracker
 
-Follow "Select the tracker" in `~/.claude/skills/tracker/skill.md`, and read the adapter. Phase 1 uses its Identify and Tools sections, and every call follows its Rules.
+Follow "Select the tracker" in `~/.claude/skills/tracker/SKILL.md`, and read the adapter. Phase 1 uses its Identify and Tools sections, and every call follows its Rules.
 
 ## Workflow
 
@@ -217,7 +217,7 @@ After the last step, start Phase 7, and start Phase 8 at once while the suite ru
 
 With `--no-incremental`, first add or update the tests. Follow the patterns of the existing tests for that domain. Stage the tests after the source changes, so the diff is easy to review.
 
-Run the full test suite with Bash `run_in_background`, with the test stamp rules in `~/.claude/skills/verify-stamp/skill.md`: `check tests` before the run, and `record tests passed|failed` when it finishes. Do not wait for it: start Phase 8 at once, because the suite takes minutes and the reviews do not need its result.
+Run the full test suite with Bash `run_in_background`, with the test stamp rules in `~/.claude/skills/verify-stamp/SKILL.md`: `check tests` before the run, and `record tests passed|failed` when it finishes. Do not wait for it: start Phase 8 at once, because the suite takes minutes and the reviews do not need its result.
 
 - If a review round changes files while the suite runs, stop the suite with TaskStop, and start it again after the round is committed. A result for older content cannot become the stamp.
 - If a test fails, fix it, and start the suite again in the background. Without `--no-incremental`, commit the fix as its own commit, as in Phase 6a step 5.
@@ -255,7 +255,7 @@ Steps 1 and 2 run at the same time as the Phase 7 suite. Start step 2 first, bec
    Opening the PR with /create-pr.
    ```
    Then run `/create-pr` at once. Check first that `stamp.sh check review` and `stamp.sh check tests` both print `FRESH`; if one does not, fix the cause before you run it, because `/create-pr` would run the review or the suite again.
-7. When the PR is open, run `/work-log update --branch <branch> --pr <url> --status in-review`. Show the PR and its commits as links, as `~/.claude/skills/github-links/skill.md` says.
+7. When the PR is open, run `/work-log update --branch <branch> --pr <url> --status in-review`. Show the PR and its commits as links, as `~/.claude/skills/github-links/SKILL.md` says.
    - If Phase 8a chose the EE, run `/test-on-ee <pr> <ticket> --evidence` at once. If a test fails, fix it as in Phase 8a step 4, and push the fix to the PR.
    - If Phase 8a saved screenshots, ask: "Attach the screenshots to <PR>?" After a yes, run `/make-curl-png --pr <url>` with the same requests.
    - Start pr-steward at once, with no question: run `/pr-steward <url>`. It watches the PR until it merges or closes, fixes real CI failures, and runs `/fix-pr-comments` on its own, and it asks you only when a decision is yours. It arms a background job in this session, so it does not block the conversation.
@@ -351,7 +351,7 @@ Do not start a retry job in these cases:
 ## Other rules
 
 - Follow the Rules of the tracker adapter on every tracker call.
-- When you push more commits to an open PR, for example after a follow-up change or a review fix, report each new commit as a link, as `~/.claude/skills/github-links/skill.md` says.
+- When you push more commits to an open PR, for example after a follow-up change or a review fix, report each new commit as a link, as `~/.claude/skills/github-links/SKILL.md` says.
 
 ## PR description
 

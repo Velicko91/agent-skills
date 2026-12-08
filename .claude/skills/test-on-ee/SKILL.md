@@ -19,7 +19,7 @@ Take a pull request through its own ephemeral environment (EE): a throwaway copy
 - NEVER print a token, a password, or another secret. Refer to it by its variable or file name.
 - Run `vcluster disconnect` at the end of the run, also after a failure, to restore the `kubectl` context.
 - NEVER copy a value from `config.local.json` into `skill.md`, because `skill.md` is public.
-- Write a phase marker when each phase starts, as `~/.claude/skills/phase-markers/skill.md` says. The ID is the `⟨ph:…⟩` on the phase heading.
+- Write a phase marker when each phase starts, as `~/.claude/skills/phase-markers/SKILL.md` says. The ID is the `⟨ph:…⟩` on the phase heading.
 
 ## Local configuration
 
@@ -91,7 +91,7 @@ Use the same endpoints and tokens, but swap the host for the environment's URL (
 
 ### Phase 3 — Plan the tests ⟨ph:1a6c93bb⟩
 
-Read `protocols.md` and the service file. Read the criteria: a ticket ID through `~/.claude/skills/tracker/skill.md`, a file path, or the text. With none, or the main flows, read the branch diff (`gh pr diff <n>`) and test what it changes plus its edge cases: empty input, a missing field, a wrong type, no permission, a repeated call.
+Read `protocols.md` and the service file. Read the criteria: a ticket ID through `~/.claude/skills/tracker/SKILL.md`, a file path, or the text. With none, or the main flows, read the branch diff (`gh pr diff <n>`) and test what it changes plus its edge cases: empty input, a missing field, a wrong type, no permission, a repeated call.
 
 Write one test per criterion with concrete values, each targeting this environment's URL. Add the service's mandatory tests.
 
