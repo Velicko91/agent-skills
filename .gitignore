@@ -50,3 +50,7 @@ learn.md
 
 # Design and planning notes. They name company repos, services, and rules.
 design-files/
+
+# Python bytecode
+__pycache__/
+*.pyc

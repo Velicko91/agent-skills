@@ -1,0 +1,10 @@
+{
+  "_comment": "Copy to config.local.json and fill in. config.local.json is gitignored. user_id: your incident.io user id (from an incident's `you.user_id`, or ask incident.io). keychain_service: the macOS Keychain generic-password service that holds your incident.io API key (read with `security find-generic-password -s <service> -w`). cmux_group/cwd: where opened investigate sessions land. window_hours: how far back to look for acks and accepts. fail_notify_after: notify after this many consecutive fetch failures. seen_file: the append-only dedupe file of already-opened incidents.",
+  "user_id": "01XXXXXXXXXXXXXXXXXXXXXXXX",
+  "keychain_service": "incident-io-api-key",
+  "cmux_group": "incident",
+  "cwd": "~/work",
+  "window_hours": 2,
+  "fail_notify_after": 2,
+  "seen_file": "~/.config/cmux/loops/acked-sessions.md"
+}
